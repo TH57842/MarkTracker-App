@@ -12,6 +12,7 @@ Rules modelled here:
       - no  -> decline_supp(): the module is failed (status CANNOT_PASS).
     There is no second supp: failing the supp is final."""
 
+#Tristan Hoskins 2026
 from __future__ import annotations
 
 from dataclasses import dataclass, field #decorator & customise all atrributes
@@ -52,13 +53,40 @@ DEFAULT_PASS_MARK_BY_TYPE = {
     AssessmentType.SUPP_EXAM: SUPP_PASS_MARK,
 }
 
+#defines the function that returns the options(dictionary) for the form
 def form_options() -> dict:
     """Everything the 'add assessment' form needs to show as clickable choices."""
+
+    #builds a list of assessment types that are not SUPP_EXAM
     manual = [t for t in AssessmentType if t is not AssessmentType.SUPP_EXAM]
     return {
+        #t.value gets the string value of the enum member
         "assessment_types": [t.value for t in manual],
+
+        #list turns the tuple PASS_MARK_OPTIONS into a list for the form
         "pass_mark_options": list(PASS_MARK_OPTIONS),
+
+        #creates a dictionary mapping assessment type to its default pass mark
         "default_pass_mark": {t.value: DEFAULT_PASS_MARK_BY_TYPE[t] for t in manual},
+
         "module_pass_mark": MODULE_PASS_MARK,
         "supp_pass_mark": SUPP_PASS_MARK,
     }
+
+class Status(str, Enum):
+    #The frontend turns each one into a colour/label.
+    NOT_STARTED = "not_started"                 # no marks entered yet
+    SECURED_DISTINCTION = "secured_distinction" # distinction already guaranteed
+    SECURED_PASS = "secured_pass"               # pass guaranteed
+    ON_TRACK = "on_track"                       # fine, needs a modest mark on what's left
+    AT_RISK = "at_risk"                         # needs a strong mark on what's left
+    IN_DANGER = "in_danger"                     # needs a very high mark on what's left
+    ON_SUPP = "on_supp"               # supp taken, still to be written
+    FAILED_EXAM = "failed_exam"       # exam failed, supp decision pending
+    CANNOT_PASS = "cannot_pass"       # the module can no longer be passed
+
+class TargetStatus(str, Enum):
+    # Result of asking "can the student reach this target mark?"
+    SECURED = "secured"              # already guaranteed
+    ACHIEVABLE = "achievable"        # still possible, see `required`
+    NOT_ACHIEVABLE = "not_achievable"
