@@ -75,18 +75,34 @@ def form_options() -> dict:
 
 class Status(str, Enum):
     #The frontend turns each one into a colour/label.
-    NOT_STARTED = "not_started"                 # no marks entered yet
-    SECURED_DISTINCTION = "secured_distinction" # distinction already guaranteed
-    SECURED_PASS = "secured_pass"               # pass guaranteed
-    ON_TRACK = "on_track"                       # fine, needs a modest mark on what's left
-    AT_RISK = "at_risk"                         # needs a strong mark on what's left
-    IN_DANGER = "in_danger"                     # needs a very high mark on what's left
-    ON_SUPP = "on_supp"               # supp taken, still to be written
-    FAILED_EXAM = "failed_exam"       # exam failed, supp decision pending
-    CANNOT_PASS = "cannot_pass"       # the module can no longer be passed
+    NOT_STARTED = "not started"
+    SECURED_DISTINCTION = "secured distinction"
+    SECURED_PASS = "secured pass"
+    ON_TRACK = "on track"
+    AT_RISK = "at risk"
+    IN_DANGER = "in danger"
+    ON_SUPP = "on supp"
+    FAILED_EXAM = "failed_exam"
+    CANNOT_PASS = "cannot_pass"
 
 class TargetStatus(str, Enum):
     # Result of asking "can the student reach this target mark?"
-    SECURED = "secured"              # already guaranteed
-    ACHIEVABLE = "achievable"        # still possible, see `required`
+    SECURED = "secured"
+    ACHIEVABLE = "achievable"
     NOT_ACHIEVABLE = "not_achievable"
+
+@dataclass
+class Assessment:
+    # One piece of assessed work: a test, project, exam, etc.
+    # Each line below is a FIELD
+    # (name, type, weight) must be given when you create an Assessment.
+    name: str
+    type: AssessmentType 
+    weight: float              
+    mark: float | None = None
+    pass_mark: float | None = None
+    must_pass: bool | None = None
+    cancelled: bool = False 
+    supp_declined: bool = False 
+    supp_for: str | None = None
+    
