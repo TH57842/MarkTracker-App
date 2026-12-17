@@ -262,8 +262,7 @@ def required_for(module: Module, target: float) -> TargetResult:
 
     #A remaining must-pass assessment (the exam, or the supp) sets a floor: even
     #if the marks banked already cover the target, that part still has to reach
-    #its own pass mark. With several must-pass parts left this is an approximation.
-    
+    #its own pass mark. With several must-pass parts left this is an approximation:
     remaining = module.remaining
     floor = max((a.pass_mark for a in remaining if a.must_pass), default=0.0)
     needed = target - module.earned
@@ -278,7 +277,7 @@ def required_for(module: Module, target: float) -> TargetResult:
         return TargetResult(TargetStatus.NOT_ACHIEVABLE, None)
     return TargetResult(TargetStatus.ACHIEVABLE, round(required, 1))
 
-
+#module status is a summary of the module's current state, based on the assessments completed and remaining. It determines whether the student is on track, at risk, in danger, or has secured a pass or distinction.
 def module_status(module: Module) -> Status:
     failed = [a for a in module.completed if a.must_pass and a.passed is False]
     awaiting_ids = {id(a) for a in failed_exams_awaiting_supp(module)}
@@ -307,20 +306,151 @@ def module_status(module: Module) -> Status:
         return Status.AT_RISK
     return Status.IN_DANGER
 
-
+#module summary
 @dataclass
 class ModuleSummary:
     name: str
     status: Status
     current_average: float | None
-    earned: float                    # % of module banked
-    remaining_share: float           # % of module still to come
+    earned: float
+    remaining_share: float
     pass_target: TargetResult
     distinction_target: TargetResult
-    final_stage: bool                # exactly one assessment left (e.g. exam)
+    final_stage: bool 
     final_assessment: str | None
     weights_valid: bool
     message: str
     warnings: list[str]
-    supp_options: list[str]          # failed exams to ask "taking a supp?" about
-    emphasis: str | None             # bold call-out for the UI (supp: get 50%)
+    supp_options: list[str]
+    emphasis: str | None 
+
+#turns a targetResults into  sentence
+def _describe(label: str, result: TargetResult, where: str) -> str:
+    if result.status is TargetStatus.SECURED:
+        return f"{label.capitalize()} secured."
+    if result.status is TargetStatus.NOT_ACHIEVABLE:
+        return f"A {label} is out of reach."
+    return f"You need {result.required:g}% {where} for a {label}."
+
+#summarise a module into a ModuleSummary object, which contains all the information needed for the frontend to display the module's status and targets.
+def summarise(module: Module) -> ModuleSummary:
+    status = module_status(module)
+    pass_r = required_for(module, module.pass_mark)
+    dist_r = required_for(module, module.distinction_mark)
+
+    remaining = module.remaining
+    final_stage = len(remaining) == 1
+    final_name = remaining[0].name if final_stage else None
+    where = f"in the {final_name}" if final_stage else "on average on the remaining work"
+
+    awaiting = failed_exams_awaiting_supp(module)
+    emphasis = None
+
+    if status is Status.NOT_STARTED:
+        message = "No marks added yet."
+    elif status is Status.FAILED_EXAM:
+        exam = awaiting[0]
+        message = (
+            f"You failed the {exam.name} ({exam.mark:g}%, pass mark "
+            f"{exam.pass_mark:g}%). Are you taking a supplementary exam?"
+        )
+        emphasis = f"A supplementary exam always needs at least {SUPP_PASS_MARK:g}% to pass."
+    elif status is Status.CANNOT_PASS:
+        failed_supps = [
+            a for a in module.completed
+            if a.type is AssessmentType.SUPP_EXAM and a.passed is False
+        ]
+        declined = [a for a in module.completed if a.supp_declined and a.passed is False]
+        if failed_supps:
+            message = (
+                f"You did not reach {SUPP_PASS_MARK:g}% in the {failed_supps[0].name}, "
+                "so you have failed this module. Speak to your lecturer about your options."
+            )
+        elif declined:
+            message = (
+                "You are not taking the supplementary exam, so you have failed this module."
+            )
+        else:
+            message = (
+                "You can no longer pass this module. "
+                "Speak to your lecturer about your options."
+            )
+    elif status is Status.SECURED_DISTINCTION:
+        message = "Distinction secured."
+    else:
+        #normal case
+        message = f"{_describe('pass', pass_r, where)} {_describe('distinction', dist_r, where)}"
+        if status is Status.ON_SUPP:
+            supp = next(a for a in remaining if a.type is AssessmentType.SUPP_EXAM)
+            if final_stage:
+                emphasis = (
+                    f"You need at least {pass_r.required:g}% in the {supp.name} to pass "
+                    f"this module. Below {SUPP_PASS_MARK:g}% is an automatic fail."
+                )
+            else:
+                emphasis = (
+                    f"You must score at least {SUPP_PASS_MARK:g}% in the {supp.name}, "
+                    f"whatever your other marks. Below {SUPP_PASS_MARK:g}% is an automatic fail."
+                )
+
+    warnings = [] #empty list to hold any warnings about assessments that have been completed but not passed
+    for a in module.completed: #checks marked assessment
+        if a.passed is False:
+            extra = " You must pass this to pass the module." if a.must_pass else ""
+            warnings.append( #adds to end of list
+                f"{a.name}: {a.mark:g}% is below its {a.pass_mark:g}% pass mark.{extra}"
+            )
+
+    #builds and returns summary object with all the calculated values and messages
+    return ModuleSummary(
+        name=module.name,
+        status=status,
+        current_average=module.current_average,
+        earned=round(module.earned, 1),
+        remaining_share=round(module.remaining_share, 1),
+        pass_target=pass_r,
+        distinction_target=dist_r,
+        final_stage=final_stage,
+        final_assessment=final_name,
+        weights_valid=module.weights_valid,
+        message=message,
+        warnings=warnings,
+        supp_options=[a.name for a in awaiting],
+        emphasis=emphasis,
+    )
+
+
+# Lower number = needs your attention sooner.
+_PRIORITY = {
+    Status.CANNOT_PASS: 0,
+    Status.FAILED_EXAM: 1,
+    Status.ON_SUPP: 2,
+    Status.IN_DANGER: 3,
+    Status.AT_RISK: 4,
+    Status.ON_TRACK: 5,
+    Status.NOT_STARTED: 6,
+    Status.SECURED_PASS: 7,
+    Status.SECURED_DISTINCTION: 8,
+}
+
+
+# sorted() orders by the `key`. `lambda s: ...` is a tiny one-line function
+# that receives each summary `s`. It returns a pair (priority, -required):
+# lowest priority number first; ties broken by the HIGHEST required mark first
+# (the minus flips the order). `or 0.0` swaps None for 0 so the minus works.
+def rank_modules(modules: list[Module]) -> list[ModuleSummary]:
+    """Order modules by how urgently the student should focus on them."""
+    summaries = [summarise(m) for m in modules]
+    return sorted(
+        summaries,
+        key=lambda s: (_PRIORITY[s.status], -(s.pass_target.required or 0.0)),
+    )
+
+
+def projected_final(module: Module, remaining_mark: float) -> float:
+    """What-if: final module mark if all remaining work scores `remaining_mark`%."""
+    _check_mark(remaining_mark)
+
+     # Final = marks already banked + (share still to come x the hypothetical mark).
+    return round(module.earned + module.remaining_share * remaining_mark / 100, 1)
+
