@@ -82,8 +82,8 @@ class Status(str, Enum):
     AT_RISK = "at risk"
     IN_DANGER = "in danger"
     ON_SUPP = "on supp"
-    FAILED_EXAM = "failed_exam"
-    CANNOT_PASS = "cannot_pass"
+    FAILED_EXAM = "failed exam"
+    CANNOT_PASS = "cannot pass"
 
 class TargetStatus(str, Enum):
     # Result of asking "can the student reach this target mark?"
@@ -106,7 +106,7 @@ class Assessment:
     supp_declined: bool = False 
     supp_for: str | None = None
 
-def __post_init__(self) -> None:
+    def __post_init__(self) -> None:
         self.type = AssessmentType(self.type)   # accepts "exam" from JSON too
         if not 0 < self.weight <= 100:
             raise ValueError("weight must be between 0 (exclusive) and 100")
@@ -127,16 +127,16 @@ def __post_init__(self) -> None:
         if self.mark is not None:
             _check_mark(self.mark)
 
-@property
-def passed(self) -> bool | None:
+    @property
+    def passed(self) -> bool | None:
         """True/False once a mark is in, None while still to come."""
         if self.mark is None:
             return None
         return self.mark >= self.pass_mark
 
-def _check_mark(mark: float) -> None:
-    if not 0 <= mark <= 100:
-        raise ValueError("mark must be between 0 and 100")
+    def _check_mark(mark: float) -> None:
+        if not 0 <= mark <= 100:
+            raise ValueError("mark must be between 0 and 100")
 
 
 @dataclass
@@ -251,7 +251,7 @@ def decline_supp(module: Module, exam_name: str) -> None:
     exam.supp_declined = True
 
 #status and targets
-dataclass(frozen=True)
+@dataclass(frozen=True)
 class TargetResult:
     status: TargetStatus
     required: float | None  # avg % needed on remaining work
@@ -277,7 +277,8 @@ def required_for(module: Module, target: float) -> TargetResult:
         return TargetResult(TargetStatus.NOT_ACHIEVABLE, None)
     return TargetResult(TargetStatus.ACHIEVABLE, round(required, 1))
 
-#module status is a summary of the module's current state, based on the assessments completed and remaining. It determines whether the student is on track, at risk, in danger, or has secured a pass or distinction.
+#module status is a summary of the module's current state
+#It determines whether the student is on track, at risk, in danger, or has secured a pass or distinction.
 def module_status(module: Module) -> Status:
     failed = [a for a in module.completed if a.must_pass and a.passed is False]
     awaiting_ids = {id(a) for a in failed_exams_awaiting_supp(module)}
