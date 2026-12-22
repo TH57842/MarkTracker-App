@@ -60,7 +60,7 @@ def form_options() -> dict:
     #builds a list of assessment types that are not SUPP_EXAM
     manual = [t for t in AssessmentType if t is not AssessmentType.SUPP_EXAM]
     return {
-        #t.value gets the string value of the enum member
+         #t.value gets the string value of the enum member
         "assessment_types": [t.value for t in manual],
 
         #list turns the tuple PASS_MARK_OPTIONS into a list for the form
@@ -134,9 +134,9 @@ class Assessment:
             return None
         return self.mark >= self.pass_mark
 
-    def _check_mark(mark: float) -> None:
-        if not 0 <= mark <= 100:
-            raise ValueError("mark must be between 0 and 100")
+def _check_mark(mark: float) -> None:
+    if not 0 <= mark <= 100:
+        raise ValueError("mark must be between 0 and 100")
 
 
 @dataclass
