@@ -1,3 +1,7 @@
+"""Unit tests for the calculation engine."""
+# pylint: disable=missing-function-docstring
+from typing import Any
+
 import pytest
 
 from app.calculator import (
@@ -7,7 +11,7 @@ from app.calculator import (
 )
 
 
-def make(name, *parts, **kwargs):
+def make(name: str, *parts: tuple[Any, ...], **kwargs: Any) -> Module:
     """parts are (name, type, weight, mark, pass_mark, must_pass) tuples."""
     return Module(name, [Assessment(*p) for p in parts], **kwargs)
 
@@ -28,7 +32,7 @@ def test_pass_mark_can_be_switched_between_40_and_50():
 
 
 def test_type_accepts_string_from_json():
-    assert Assessment("Exam", "exam", 50).type is T.EXAM
+    assert Assessment("Exam", "exam", 50).type is T.EXAM  # type: ignore
 
 
 def test_invalid_assessment_rejected():
@@ -205,7 +209,7 @@ def test_failed_exam_is_flagged_and_asks_about_a_supp():
     assert s.status is Status.FAILED_EXAM
     assert s.supp_options == ["Exam"]
     assert "supplementary exam" in s.message
-    assert "50%" in s.emphasis
+    assert "50%" in (s.emphasis or "")
 
 
 def test_taking_a_supp_cancels_the_exam_and_adds_a_50_percent_supp():
@@ -225,8 +229,8 @@ def test_taking_a_supp_cancels_the_exam_and_adds_a_50_percent_supp():
     assert s.status is Status.ON_SUPP
     assert s.final_stage and s.final_assessment == "Supp Exam"
     assert s.pass_target.required == 50.0            # needed 20%, supp floor 50%
-    assert "at least 50%" in s.emphasis and "Supp Exam" in s.emphasis
-    assert s.supp_options == []
+    assert "at least 50%" in (s.emphasis or "") and "Supp Exam" in (s.emphasis or "")
+    assert not s.supp_options
 
     with pytest.raises(KeyError):                    # cancelled exam can't be edited
         m.set_mark("Exam", 70)
@@ -237,7 +241,7 @@ def test_supp_requirement_can_be_higher_than_50():
     take_supp(m, "Exam")
     s = summarise(m)
     assert s.pass_target.required == 60.0            # 30 still needed out of 50
-    assert "at least 60%" in s.emphasis
+    assert "at least 60%" in (s.emphasis or "")
 
 
 def test_passing_the_supp_secures_the_module():
@@ -255,7 +259,7 @@ def test_failing_the_supp_is_final():
     s = summarise(m)
     assert s.status is Status.CANNOT_PASS
     assert "Supp Exam" in s.message and "50%" in s.message
-    assert s.supp_options == []                      # no second supp
+    assert not s.supp_options                      # no second supp
 
 
 def test_declining_the_supp_fails_the_module():
@@ -264,7 +268,7 @@ def test_declining_the_supp_fails_the_module():
     s = summarise(m)
     assert s.status is Status.CANNOT_PASS
     assert "not taking the supplementary exam" in s.message
-    assert s.supp_options == []
+    assert not s.supp_options
 
 
 def test_supp_only_available_for_a_failed_exam():
