@@ -75,15 +75,15 @@ def form_options() -> dict:
 
 class Status(str, Enum):
     #The frontend turns each one into a colour/label.
-    NOT_STARTED = "not started"
-    SECURED_DISTINCTION = "secured distinction"
-    SECURED_PASS = "secured pass"
-    ON_TRACK = "on track"
-    AT_RISK = "at risk"
-    IN_DANGER = "in danger"
-    ON_SUPP = "on supp"
-    FAILED_EXAM = "failed exam"
-    CANNOT_PASS = "cannot pass"
+    NOT_STARTED = "not_started"
+    SECURED_DISTINCTION = "secured_distinction"
+    SECURED_PASS = "secured_pass"
+    ON_TRACK = "on_track"
+    AT_RISK = "at_risk"
+    IN_DANGER = "in_danger"
+    ON_SUPP = "on_supp"
+    FAILED_EXAM = "failed_exam"
+    CANNOT_PASS = "cannot_pass"
 
 class TargetStatus(str, Enum):
     # Result of asking "can the student reach this target mark?"
